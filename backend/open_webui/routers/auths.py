@@ -94,6 +94,10 @@ signin_rate_limiter = RateLimiter(
     redis_client=get_redis_client(), limit=5 * 3, window=60 * 3
 )
 
+password_update_rate_limiter = RateLimiter(
+    redis_client=get_redis_client(), limit=5, window=60 * 3
+)
+
 
 def create_session_response(
     request: Request, user, db, response: Response = None, set_cookie: bool = False
@@ -293,6 +297,12 @@ async def update_password(
     if WEBUI_AUTH_TRUSTED_EMAIL_HEADER:
         raise HTTPException(400, detail=ERROR_MESSAGES.ACTION_PROHIBITED)
     if session_user:
+        if password_update_rate_limiter.is_limited(session_user.id):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED,
+            )
+
         user = Auths.authenticate_user(
             session_user.email,
             lambda pw: verify_password(form_data.password, pw),
