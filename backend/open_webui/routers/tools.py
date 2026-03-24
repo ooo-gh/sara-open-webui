@@ -648,13 +648,29 @@ async def get_tools_valves_by_id(
 ):
     tools = Tools.get_tool_by_id(id, db=db)
     if tools:
-        try:
-            valves = Tools.get_tool_valves_by_id(id, db=db)
-            return valves
-        except Exception as e:
+        if (
+            user.role == "admin"
+            or tools.user_id == user.id
+            or AccessGrants.has_access(
+                user_id=user.id,
+                resource_type="tool",
+                resource_id=tools.id,
+                permission="read",
+                db=db,
+            )
+        ):
+            try:
+                valves = Tools.get_tool_valves_by_id(id, db=db)
+                return valves
+            except Exception as e:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=ERROR_MESSAGES.DEFAULT(str(e)),
+                )
+        else:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=ERROR_MESSAGES.DEFAULT(str(e)),
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
             )
     else:
         raise HTTPException(
