@@ -1263,11 +1263,43 @@ async def responses(
     Forward requests to the OpenAI Responses API endpoint.
     Routes to the correct upstream backend based on the model field.
     """
+    bypass_filter = BYPASS_MODEL_ACCESS_CONTROL
+
+    model_id = form_data.model
+    model_info = Models.get_model_by_id(model_id)
+
+    # Check model access control (same logic as generate_chat_completion)
+    if model_info:
+        # Check if user has access to the model
+        if not bypass_filter and user.role == "user":
+            user_group_ids = {
+                group.id for group in Groups.get_groups_by_member_id(user.id)
+            }
+            if not (
+                user.id == model_info.user_id
+                or AccessGrants.has_access(
+                    user_id=user.id,
+                    resource_type="model",
+                    resource_id=model_info.id,
+                    permission="read",
+                    user_group_ids=user_group_ids,
+                )
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Model not found",
+                )
+    elif not bypass_filter:
+        if user.role != "admin":
+            raise HTTPException(
+                status_code=403,
+                detail="Model not found",
+            )
+
     payload = form_data.model_dump(exclude_none=True)
     body = json.dumps(payload)
 
     idx = 0
-    model_id = form_data.model
     if model_id:
         models = request.app.state.OPENAI_MODELS
         if not models or model_id not in models:
