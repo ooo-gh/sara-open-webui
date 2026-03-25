@@ -738,6 +738,21 @@ async def get_prompt_diff(
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
         )
 
+    # Verify that both history entries belong to the specified prompt
+    from_entry = PromptHistories.get_history_entry_by_id(from_id, db=db)
+    if not from_entry or from_entry.prompt_id != prompt.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_MESSAGES.NOT_FOUND,
+        )
+
+    to_entry = PromptHistories.get_history_entry_by_id(to_id, db=db)
+    if not to_entry or to_entry.prompt_id != prompt.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_MESSAGES.NOT_FOUND,
+        )
+
     diff = PromptHistories.compute_diff(from_id, to_id, db=db)
     if not diff:
         raise HTTPException(
