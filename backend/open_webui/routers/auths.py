@@ -94,6 +94,10 @@ signin_rate_limiter = RateLimiter(
     redis_client=get_redis_client(), limit=5 * 3, window=60 * 3
 )
 
+token_exchange_rate_limiter = RateLimiter(
+    redis_client=get_redis_client(), limit=5 * 3, window=60 * 3
+)
+
 
 def create_session_response(
     request: Request, user, db, response: Response = None, set_cookie: bool = False
@@ -1304,6 +1308,14 @@ async def token_exchange(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Token exchange is disabled",
+        )
+
+    # Rate limit by client IP to prevent brute force attacks
+    client_ip = request.client.host if request.client else "unknown"
+    if token_exchange_rate_limiter.is_limited(f"token_exchange:{client_ip}"):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED,
         )
 
     provider = provider.lower()
