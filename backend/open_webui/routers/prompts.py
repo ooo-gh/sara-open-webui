@@ -687,6 +687,14 @@ async def delete_prompt_history_entry(
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
         )
 
+    # Verify history entry exists and belongs to this prompt
+    history_entry = PromptHistories.get_history_entry_by_id(history_id, db=db)
+    if not history_entry or history_entry.prompt_id != prompt.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_MESSAGES.NOT_FOUND,
+        )
+
     # Cannot delete active production version
     if prompt.version_id == history_id:
         raise HTTPException(
