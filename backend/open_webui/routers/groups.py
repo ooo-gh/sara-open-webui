@@ -110,6 +110,14 @@ async def get_group_info_by_id(
 ):
     group = Groups.get_group_by_id(id, db=db)
     if group:
+        # Non-admin users can only access groups they are members of
+        if user.role != "admin":
+            group_user_ids = Groups.get_group_user_ids_by_id(id, db=db)
+            if user.id not in group_user_ids:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
+                )
         return GroupInfoResponse(
             **group.model_dump(),
             member_count=Groups.get_group_member_count_by_id(group.id, db=db),
